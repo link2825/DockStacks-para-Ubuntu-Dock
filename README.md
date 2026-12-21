@@ -2,7 +2,7 @@
 
 ![DockStacks 10 estable: Descargas desplegada con 70 elementos y los cuatro iconos propios](docs/capturas/09-portada-estable.webp)
 
-**Versión 12 estable · GNOME Shell 50 · Ubuntu Dock**
+**Versión 13 estable · GNOME Shell 50 · Ubuntu Dock**
 
 Carpetas y aplicaciones abiertas, a un clic del dock. Integra un stack de aplicaciones y accesos a **Descargas, Documentos e Imágenes**, con paneles de cuatro columnas y desplazamiento vertical.
 
@@ -20,9 +20,19 @@ La base visual (versión 10) fue aprobada por Manuel después de las pruebas en 
 - **Restaurar iconos por defecto:** recupera los cuatro diseños; también se puede restaurar cada fila por separado.
 - El selector abre una subcarpeta del tema activo que contiene imágenes; reconoce temas del sistema y del usuario.
 
+## Novedades de v13.0.0
+
+- **Dock por eventos.** DockStacks responde a los cambios del dock, las ventanas y los monitores. Se elimina el sondeo cada 500 ms y se conserva un reintento si el dock aún está arrancando.
+- **Recuperación del dock.** DockStacks restaura la opción de mostrar aplicaciones abiertas cuando Ubuntu Dock se desactiva y vuelve a integrarse cuando se activa de nuevo.
+- **Instalador con reversión.** Comprueba las dependencias y el paquete antes de modificar la instalación. Si falla una operación obligatoria, restaura la extensión y los archivos del gestor anteriores y retira los recién creados.
+
+Validada en una VM con Ubuntu 26.04.1 LTS, GNOME Shell 50.1 y Ubuntu Dock. [Notas de la Release v13.0.0](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/releases/tag/v13.0.0).
+
 ## Instalación y actualización
 
-Descarga el proyecto mediante **Code → Download ZIP**, descomprímelo y abre una terminal en la carpeta:
+Si ya tienes DockStacks v12, abre el gestor y pulsa **Buscar actualizaciones → Actualizar ahora**. Al terminar, cierra sesión en GNOME y vuelve a entrar.
+
+Para una instalación nueva, descarga [DockStacks-v13.0.0.zip](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/releases/download/v13.0.0/DockStacks-v13.0.0.zip), descomprímelo y abre una terminal en la carpeta:
 
 ```bash
 bash instalar-visual.sh
@@ -128,6 +138,6 @@ node tests/logica.mjs
 node tests/icon-paths.mjs
 ```
 
-Consulta el [historial de cambios](CHANGELOG.md) y las [notas de la versión 12](RELEASE-NOTES-v12.md).
+Consulta el [historial de cambios de la versión publicada](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/blob/v13.0.0/CHANGELOG.md) y las [notas de la versión 13](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/releases/tag/v13.0.0).
 
 Autor: Manuel Gonzalez. Código bajo [licencia MIT](LICENSE). Las capturas documentan interfaces y marcas de terceros, que conservan sus derechos. Los iconos propios fueron creados con asistencia de IA para DockStacks.
