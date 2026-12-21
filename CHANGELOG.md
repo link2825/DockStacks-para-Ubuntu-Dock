@@ -2,6 +2,11 @@
 
 La versión 10 es la primera publicación estable aprobada por el usuario. Las versiones 1–9 fueron iteraciones de desarrollo y pruebas.
 
+## Versión 16 — Aviso para cargar la extensión actualizada
+
+- El gestor avisa cuando GNOME Shell todavía tiene cargada la extensión anterior.
+- El aviso ofrece **Cerrar sesión** para volver a entrar y cargar la versión nueva. DockStacks solicita el cierre a GNOME solo al pulsar el botón.
+
 ## Versión 15 — Desinstalación gráfica
 
 - Añade **Desinstalar DockStacks** al gestor, con confirmación y conservación de ajustes, iconos personalizados y respaldos.

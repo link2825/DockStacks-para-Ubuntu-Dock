@@ -120,6 +120,7 @@ class Manager(Adw.Application):
         self._sync_extension = False
         self._extension_bus = None
         self._extension_subscription = 0
+        self._reopened_after_install = False
         self.connect('activate', self.activate_window)
         self.connect('shutdown', self.stop_watching_extension)
 
@@ -134,6 +135,11 @@ class Manager(Adw.Application):
         header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title='DockStacks',
                                                            subtitle=updates.APP_VERSION))
         toolbar.add_top_bar(header)
+        self.session_banner = Adw.Banner(
+            title='Para cargar la extensión nueva, vuelve a iniciar sesión.',
+            button_label='Cerrar sesión')
+        self.session_banner.connect('button-clicked', self.request_logout)
+        toolbar.add_top_bar(self.session_banner)
         scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         clamp = Adw.Clamp(maximum_size=520, tightening_threshold=400)
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24,
@@ -161,6 +167,7 @@ class Manager(Adw.Application):
         content.append(group)
 
         notice = os.environ.pop(REOPEN_NOTICE, '')
+        self._reopened_after_install = bool(notice)
         self.message = Gtk.Label(label=notice, wrap=True, selectable=True, xalign=0,
                                  visible=bool(notice))
         self.message.connect('notify::label',
@@ -246,6 +253,7 @@ class Manager(Adw.Application):
         self.search_updates.set_visible(not self.updating)
         self.search_updates.set_sensitive(not blocked and not self.checking)
         self.daily.set_sensitive(not blocked and not self._changing_daily)
+        self.session_banner.set_sensitive(not blocked)
         pending = bool(self.release and self.release.get('available'))
         self.update_actions.set_visible(pending and not self.checking and not self.updating)
         self.update_actions.set_sensitive(not blocked)
@@ -286,10 +294,7 @@ class Manager(Adw.Application):
         self._sync_extension = True
         self.extension_switch.set_active(state == 1)
         self._sync_extension = False
-        state_label = 'Habilitada' if state == 1 else 'Deshabilitada'
-        if reload_pending:
-            state_label += ' · Vuelve a iniciar sesión para cargar la nueva versión'
-        self.extension_switch.set_subtitle(state_label)
+        self.extension_switch.set_subtitle('Habilitada' if state == 1 else 'Deshabilitada')
         self.extension_switch.set_visible(can_toggle)
 
         labels = {3: 'Error al cargar la extensión', 4: 'Versión de GNOME incompatible',
@@ -297,9 +302,10 @@ class Manager(Adw.Application):
         pending = installed and state in (0, 99)
         title = 'Extensión instalada' if pending else 'Extensión sin instalar'
         self.status.set_title('GNOME Shell no responde' if error else labels.get(state, title))
-        notice = 'Cierra sesión en GNOME y vuelve a entrar para cargarla.' if pending else ''
-        self.status.set_subtitle(error or (info.get('error', '') if state == 3 else notice))
+        self.status.set_subtitle(error or (info.get('error', '') if state == 3 else ''))
         self.status.set_visible(not can_toggle)
+        self.session_banner.set_revealed(installed and (self._reopened_after_install or reload_pending
+                                                         or (pending and not error)))
         self.install.set_visible(not error and (not installed or state == 3))
         self.install.set_label('Reparar' if installed else 'Instalar')
         self.refresh.set_visible(bool(error))
@@ -307,6 +313,10 @@ class Manager(Adw.Application):
         self.uninstall_group.set_visible(any(path.exists()
                                             for path in (INSTALLED, MANAGER, LAUNCHER, ICON)))
         self.refresh_actions()
+
+    def request_logout(self, *_):
+        if not self.busy and not self.updating and self.session_banner.get_revealed():
+            self.run_command(['gnome-session-quit', '--logout'])
 
     def install_extension(self):
         if os.geteuid() == 0:
@@ -331,6 +341,7 @@ class Manager(Adw.Application):
             _, output, errors = process.communicate_utf8_finish(result)
             if process.get_successful():
                 if installing:
+                    self._reopened_after_install = True
                     if self.reopen_manager(output.strip() or 'Instalación completada.'):
                         return
                 else:
@@ -472,18 +483,18 @@ class Manager(Adw.Application):
             dialog.present(self.window)
         elif operation == 'apply':
             self.updating = False
-            self.refresh_status()
             if data.get('error'):
+                self.refresh_status()
                 self.message.set_text(data['error'])
                 self.update_status.set_title('La actualización falló')
                 return
             self.release = None
-            self.refresh_actions()
+            self._reopened_after_install = True
+            self.refresh_status()
             installed = data['installed']
             self.update_status.set_title(f'Actualización instalada: {installed}')
-            self.update_status.set_subtitle('La extensión se cargará al volver a iniciar sesión en GNOME.')
-            self.reopen_manager(f'DockStacks {installed} actualizado. '
-                                'Cierra sesión en GNOME y vuelve a entrar para cargar la extensión.')
+            self.update_status.set_subtitle('')
+            self.reopen_manager(f'DockStacks {installed} actualizado.')
 
     def open_icons(self):
         # The preferences process owns the native file chooser and previews.
