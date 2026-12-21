@@ -3,6 +3,7 @@ import io
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import stat
 import sys
 import tempfile
@@ -120,6 +121,58 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual((installed / 'original').read_text(), 'original')
         self.assertFalse((self.root / 'new').exists())
         self.assertEqual(list(self.root.iterdir()), [installed])
+
+    def test_uninstall_removes_only_owned_files(self):
+        launcher, icon, legacy = (self.root / name for name in ('launcher', 'icon', 'legacy'))
+        custom_icon = self.root / 'custom' / 'icon.png'
+        user_settings = updates.CONFIG / 'dockstacks/updates.json'
+        backup = updates.STATE / 'backup-1/manifest'
+        timer = updates.CONFIG / 'systemd/user' / updates.TIMER
+        service = timer.with_name(updates.SERVICE)
+        files = [launcher, icon, updates.MANAGER / 'dockstacks.py', updates.EXTENSION / 'metadata.json',
+                 timer, service, legacy, custom_icon, user_settings, backup]
+        for path in files:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('conservar' if path in (legacy, custom_icon, user_settings, backup) else 'instalado')
+
+        def command(*args, **_kwargs):
+            if args == ('gnome-extensions', 'list', '--user'):
+                return updates.UUID
+            if args == ('gnome-extensions', 'uninstall', updates.UUID):
+                shutil.rmtree(updates.EXTENSION)
+            return ''
+
+        with patch.multiple(updates, LAUNCHER=launcher, ICON=icon, LEGACY_LAUNCHER=legacy), \
+             patch.object(updates, 'install_extension_list', return_value=[]), \
+             patch.object(updates, 'systemd_unit_status', return_value=True), \
+             patch.object(updates, 'install_command', side_effect=command) as runner:
+            updates.uninstall_files()
+        for path in (launcher, icon, updates.MANAGER, updates.EXTENSION, timer, service):
+            self.assertFalse(path.exists(), path)
+        for path in (legacy, custom_icon, user_settings, backup):
+            self.assertEqual(path.read_text(), 'conservar')
+        runner.assert_any_call('systemctl', '--user', 'disable', '--now', updates.TIMER)
+        runner.assert_any_call('systemctl', '--user', 'stop', updates.SERVICE)
+
+    def test_uninstall_restores_files_if_gnome_refuses(self):
+        launcher, icon, legacy = (self.root / name for name in ('launcher', 'icon', 'legacy'))
+        files = (launcher, icon, updates.MANAGER / 'dockstacks.py', updates.EXTENSION / 'metadata.json')
+        for path in files:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('original')
+
+        def command(*args, **_kwargs):
+            if args == ('gnome-extensions', 'list', '--user'):
+                return updates.UUID
+            raise updates.UpdateError('GNOME rechazó la operación')
+
+        with patch.multiple(updates, LAUNCHER=launcher, ICON=icon, LEGACY_LAUNCHER=legacy), \
+             patch.object(updates, 'install_extension_list', return_value=[updates.UUID]), \
+             patch.object(updates, 'install_command', side_effect=command):
+            with self.assertRaisesRegex(updates.UpdateError, 'desinstalación.*restauraron'):
+                updates.uninstall_files()
+        for path in files:
+            self.assertEqual(path.read_text(), 'original')
 
     def test_archive_traversal_symlink_and_complete_version(self):
         archive=self.root/'package.zip'

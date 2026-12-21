@@ -23,13 +23,18 @@ import zipfile
 REPO = 'link2825/DockStacks-para-Ubuntu-Dock'
 UUID = 'carpetas-isla@manuel.local'
 EXTENSION_SCHEMA = 'schemas/org.gnome.shell.extensions.carpetas-isla.gschema.xml'
-APP_VERSION = '14.0.0'
+APP_VERSION = '15.0.0'
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share')))
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
 STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'dockstacks'
 MANAGER = DATA / 'dockstacks/manager'
 EXTENSION = DATA / 'gnome-shell/extensions' / UUID
+LAUNCHER = DATA / 'applications/com.github.link2825.DockStacks.desktop'
+LEGACY_LAUNCHER = DATA / 'applications/dockstacks.desktop'
+ICON = DATA / 'icons/hicolor/256x256/apps/com.github.link2825.DockStacks.png'
+TIMER = 'dockstacks-updates.timer'
+SERVICE = 'dockstacks-updates.service'
 MAX_ZIP = 40 * 1024 * 1024
 MAX_EXPANDED = 150 * 1024 * 1024
 HEADERS = {'User-Agent': 'DockStacks/' + APP_VERSION, 'Accept': 'application/vnd.github+json'}
@@ -258,10 +263,7 @@ def install_preflight():
     registered = UUID in extensions
     settings = {key: install_extension_list(key)
                 for key in ('enabled-extensions', 'disabled-extensions')}
-    runtime = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}'))
-    if not runtime.is_dir() or runtime.stat().st_uid != os.getuid():
-        raise UpdateError('Falta el directorio de ejecución de tu sesión de GNOME.')
-    return archive, registered, settings, runtime
+    return archive, registered, settings
 
 
 def install_extension_list(key):
@@ -282,7 +284,7 @@ def restore_extension_state(settings):
 
 
 @contextlib.contextmanager
-def install_transaction(targets):
+def install_transaction(targets, operation='instalación'):
     backups = {}
     parents = set()
     temporary = []
@@ -327,24 +329,33 @@ def install_transaction(targets):
                     pass  # An existing file from another operation may now use it.
             if failures:
                 keep_backups = True
-                raise UpdateError(f'Falló la instalación: {error}. Reversión incompleta: '
+                raise UpdateError(f'Falló la {operation}: {error}. Reversión incompleta: '
                                   + '; '.join(failures)
                                   + '. Respaldos: ' + ', '.join(map(str, temporary))) from error
-            raise UpdateError(f'Falló la instalación; se restauraron los archivos anteriores. {error}') from error
+            raise UpdateError(f'Falló la {operation}; se restauraron los archivos anteriores. {error}') from error
     finally:
         if not keep_backups:
             for directory in temporary:
                 shutil.rmtree(directory, ignore_errors=True)
 
 
-def install_local(save_launcher, launcher_targets):
-    archive, registered, settings, runtime = install_preflight()
+@contextlib.contextmanager
+def installation_lock():
+    runtime = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}'))
+    if not runtime.is_dir() or runtime.stat().st_uid != os.getuid():
+        raise UpdateError('Falta el directorio de ejecución de tu sesión de GNOME.')
     fd = os.open(runtime / 'dockstacks-install.lock', os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, 'w') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
-            raise UpdateError('Ya hay otra instalación de DockStacks en curso.') from error
+            raise UpdateError('Ya hay otra operación de instalación de DockStacks en curso.') from error
+        yield
+
+
+def install_local(save_launcher, launcher_targets):
+    archive, registered, settings = install_preflight()
+    with installation_lock():
         with install_transaction((EXTENSION, *launcher_targets)):
             # The archive and its destination are local. Avoid unrelated GVfs metadata writes.
             install_command('gnome-extensions', 'install', '--force', str(archive),
@@ -367,6 +378,85 @@ def install_local(save_launcher, launcher_targets):
                                           f'{rollback_error}') from error
                     raise
     return registered
+
+
+def uninstall_local():
+    if os.geteuid() == 0:
+        raise UpdateError('Desinstala con tu usuario normal, sin sudo.')
+    with update_lock(), installation_lock():
+        uninstall_files()
+    return {'uninstalled': True}
+
+
+def uninstall_files():
+    targets = [EXTENSION, MANAGER, LAUNCHER, ICON]
+    if LEGACY_LAUNCHER.is_file() and 'dockstacks/manager' in LEGACY_LAUNCHER.read_text():
+        targets.append(LEGACY_LAUNCHER)
+    units = [CONFIG / 'systemd/user' / name for name in (TIMER, SERVICE)]
+    units = [path for path in units if path.exists() or path.is_symlink()]
+    targets.extend(units)
+
+    remove_registered = False
+    if EXTENSION.exists():
+        extensions = install_command('gnome-extensions', 'list', '--user').splitlines()
+        remove_registered = UUID in extensions
+    extension_settings = {key: install_extension_list(key)
+                          for key in ('enabled-extensions', 'disabled-extensions')} if remove_registered else {}
+    timer_present = any(path.name == TIMER for path in units)
+    if units:
+        install_command('systemctl', '--user', 'show', '--property=Version', '--value')
+    timer_enabled = timer_present and systemd_unit_status('is-enabled', TIMER)
+    timer_active = timer_present and systemd_unit_status('is-active', TIMER)
+
+    timer_changed = extension_changed = False
+    try:
+        with install_transaction(targets, operation='desinstalación'):
+            if units:
+                timer_changed = True
+                if timer_present:
+                    install_command('systemctl', '--user', 'disable', '--now', TIMER)
+                if any(path.name == SERVICE for path in units):
+                    install_command('systemctl', '--user', 'stop', SERVICE)
+                for path in units:
+                    path.unlink()
+                install_command('systemctl', '--user', 'daemon-reload')
+            for target in targets:
+                if target == EXTENSION or target in units:
+                    continue
+                if target.is_dir():
+                    shutil.rmtree(target)
+                else:
+                    target.unlink(missing_ok=True)
+            if remove_registered:
+                extension_changed = True
+                install_command('gnome-extensions', 'uninstall', UUID,
+                                env={**os.environ, 'GIO_USE_VFS': 'local'})
+                if EXTENSION.exists():
+                    raise UpdateError('GNOME todavía conserva la carpeta de la extensión.')
+            elif EXTENSION.exists():
+                shutil.rmtree(EXTENSION)
+    except Exception as error:
+        try:
+            if extension_changed:
+                restore_extension_state(extension_settings)
+            if timer_changed:
+                install_command('systemctl', '--user', 'daemon-reload')
+                if timer_enabled:
+                    install_command('systemctl', '--user', 'enable', TIMER)
+                if timer_active:
+                    install_command('systemctl', '--user', 'start', TIMER)
+        except Exception as rollback_error:
+            raise UpdateError(f'{error}. No se pudo restaurar el estado de la sesión: '
+                              f'{rollback_error}') from error
+        raise
+
+
+def systemd_unit_status(action, unit):
+    result = subprocess.run(['systemctl', '--user', action, '--quiet', unit],
+                            capture_output=True, text=True, timeout=15)
+    if result.stderr.strip():
+        raise UpdateError(result.stderr.strip())
+    return result.returncode == 0
 
 
 def extract_package(archive, destination, expected_major):
@@ -469,6 +559,7 @@ def main():
     actions.add_argument('--apply', metavar='TAG')
     actions.add_argument('--daily-setting', choices=['on', 'off'])
     actions.add_argument('--snooze', action='store_true')
+    actions.add_argument('--uninstall', action='store_true')
     args = parser.parse_args()
     try:
         if args.check:
@@ -480,6 +571,8 @@ def main():
         elif args.daily_setting:
             set_daily(args.daily_setting == 'on')
             result = {'daily': args.daily_setting == 'on'}
+        elif args.uninstall:
+            result = uninstall_local()
         else:
             snooze()
             result = {'postponed': True}

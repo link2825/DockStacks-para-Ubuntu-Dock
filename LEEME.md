@@ -1,4 +1,4 @@
-# DockStacks 14 estable
+# DockStacks 15 estable
 
 Descomprime el proyecto, abre una terminal en esta carpeta y ejecuta:
 
@@ -14,4 +14,4 @@ Consulta README.md para requisitos, funciones y limitaciones. Versión aprobada 
 
 Incluye actualizaciones desde Releases de GitHub. La revisión diaria es opcional y está desactivada inicialmente. Usa Buscar actualizaciones para revisar manualmente. Consulta docs/MANUAL.md.
 
-Si ya tienes DockStacks, usa **Buscar actualizaciones** y **Actualizar ahora** en el gestor. Después cierra sesión y vuelve a entrar para cargar la extensión. Consulta las [notas de la versión 14](RELEASE-NOTES-v14.md).
+Si ya tienes DockStacks, usa **Buscar** y **Actualizar ahora** en el gestor. Después cierra sesión y vuelve a entrar para cargar la extensión. Consulta las [notas de la versión 15](RELEASE-NOTES-v15.md).

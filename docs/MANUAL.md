@@ -39,3 +39,9 @@ Al pasar el ratón por los cuatro controles aparecen Aplicaciones abiertas, Desc
 Desde la versión 14, el gestor se vuelve a abrir al terminar la actualización. Cierra sesión en GNOME y vuelve a entrar para cargar la extensión nueva. Al actualizar desde la versión 13, también puedes volver a abrir el gestor para ver antes la interfaz nueva.
 
 Los respaldos de actualización quedan en el directorio de estado del usuario, normalmente `~/.local/state/dockstacks/backup-*`. No contienen tus documentos personales; incluyen los archivos del gestor y extensión anteriores.
+
+## Desinstalar DockStacks
+
+Abre **Mantenimiento → Desinstalar DockStacks** y lee la confirmación. El gestor retira la extensión, el gestor, el lanzador del menú y su icono. También detiene y quita la revisión diaria si estaba instalada.
+
+Tus ajustes, iconos personalizados y respaldos quedan disponibles para una reinstalación. Puedes salir del diálogo con **Cancelar** antes de hacer cambios.

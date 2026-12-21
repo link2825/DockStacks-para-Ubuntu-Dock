@@ -26,12 +26,12 @@ SHELL_BUS = 'org.gnome.Shell'
 SHELL_PATH = '/org/gnome/Shell'
 EXTENSIONS_INTERFACE = 'org.gnome.Shell.Extensions'
 ROOT = Path(__file__).resolve().parent
-DATA = Path(GLib.get_user_data_dir())
-INSTALLED = DATA / 'gnome-shell/extensions' / UUID
-MANAGER = DATA / 'dockstacks/manager'
-LAUNCHER = DATA / 'applications/com.github.link2825.DockStacks.desktop'
-LEGACY_LAUNCHER = DATA / 'applications/dockstacks.desktop'
-ICON = DATA / 'icons/hicolor/256x256/apps/com.github.link2825.DockStacks.png'
+DATA = updates.DATA
+INSTALLED = updates.EXTENSION
+MANAGER = updates.MANAGER
+LAUNCHER = updates.LAUNCHER
+LEGACY_LAUNCHER = updates.LEGACY_LAUNCHER
+ICON = updates.ICON
 REOPEN_NOTICE = 'DOCKSTACKS_REOPEN_NOTICE'
 
 
@@ -196,6 +196,16 @@ class Manager(Adw.Application):
         self.update_actions.append(self.update_now)
         content.append(self.update_actions)
 
+        self.uninstall_group = Adw.PreferencesGroup(title='Mantenimiento')
+        uninstall_row = Adw.ActionRow(title='Quitar la instalación local',
+                                      subtitle='Conserva tus ajustes y respaldos.')
+        self.uninstall_button = Gtk.Button(label='Desinstalar DockStacks', valign=Gtk.Align.CENTER)
+        self.uninstall_button.add_css_class('destructive-action')
+        self.uninstall_button.connect('clicked', self.confirm_uninstall)
+        uninstall_row.add_suffix(self.uninstall_button)
+        self.uninstall_group.add(uninstall_row)
+        content.append(self.uninstall_group)
+
         clamp.set_child(content)
         scroll.set_child(clamp)
         toolbar.set_content(scroll)
@@ -230,7 +240,8 @@ class Manager(Adw.Application):
 
     def refresh_actions(self):
         blocked = self.busy or self.updating
-        for control in (self.extension_switch, self.install, self.refresh, self.icons):
+        for control in (self.extension_switch, self.install, self.refresh, self.icons,
+                        self.uninstall_button):
             control.set_sensitive(not blocked)
         self.search_updates.set_visible(not self.updating)
         self.search_updates.set_sensitive(not blocked and not self.checking)
@@ -293,6 +304,8 @@ class Manager(Adw.Application):
         self.install.set_label('Reparar' if installed else 'Instalar')
         self.refresh.set_visible(bool(error))
         self.icons.set_visible(can_toggle and bool(info.get('hasPrefs', True)))
+        self.uninstall_group.set_visible(any(path.exists()
+                                            for path in (INSTALLED, MANAGER, LAUNCHER, ICON)))
         self.refresh_actions()
 
     def install_extension(self):
@@ -336,6 +349,29 @@ class Manager(Adw.Application):
             process.communicate_utf8_async(None, None, self.updater_finished, operation)
         except GLib.Error as error:
             self.finish_update_operation(operation, {'error': str(error)})
+
+    def confirm_uninstall(self, *_):
+        if self.busy or self.updating:
+            return
+        dialog = Adw.AlertDialog.new(
+            '¿Desinstalar DockStacks?',
+            'Se quitarán la extensión, el gestor y su icono. Tus ajustes, iconos personalizados '
+            'y respaldos se conservarán.')
+        dialog.add_response('cancel', 'Cancelar')
+        dialog.add_response('uninstall', 'Desinstalar')
+        dialog.set_default_response('cancel')
+        dialog.set_close_response('cancel')
+        dialog.set_response_appearance('uninstall', Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.connect('response', self.uninstall_confirmed)
+        dialog.present(self.window)
+
+    def uninstall_confirmed(self, _dialog, response):
+        if response != 'uninstall' or self.busy or self.updating:
+            return
+        self.busy = True
+        self.message.set_text('Desinstalando DockStacks…')
+        self.refresh_actions()
+        self.updater_command(['--uninstall'], 'uninstall')
 
     def check_updates(self):
         if self.checking or self.updating:
@@ -420,6 +456,20 @@ class Manager(Adw.Application):
                 self.update_status.set_title('Aviso pospuesto durante 24 horas')
                 self.update_status.set_subtitle('Puedes volver a buscar una actualización en cualquier momento.')
                 self.refresh_actions()
+        elif operation == 'uninstall':
+            self.busy = False
+            self.refresh_status()
+            if not data.get('uninstalled'):
+                self.message.set_text(data.get('error') or 'No se confirmó la desinstalación.')
+                return
+            self.message.set_text('')
+            dialog = Adw.AlertDialog.new('DockStacks se desinstaló',
+                                         'Se conservaron tus ajustes y respaldos.')
+            dialog.add_response('close', 'Cerrar')
+            dialog.set_default_response('close')
+            dialog.set_close_response('close')
+            dialog.connect('response', lambda *_: self.quit())
+            dialog.present(self.window)
         elif operation == 'apply':
             self.updating = False
             self.refresh_status()

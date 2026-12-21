@@ -2,6 +2,11 @@
 
 La versión 10 es la primera publicación estable aprobada por el usuario. Las versiones 1–9 fueron iteraciones de desarrollo y pruebas.
 
+## Versión 15 — Desinstalación gráfica
+
+- Añade **Desinstalar DockStacks** al gestor, con confirmación y conservación de ajustes, iconos personalizados y respaldos.
+- Retira la extensión, el gestor, el lanzador, el icono y las unidades de revisión diaria que pertenezcan a DockStacks.
+
 ## Versión 14 — Apariencia y actualización del gestor
 
 - Un interruptor para activar DockStacks, con el estado sincronizado con GNOME Shell.

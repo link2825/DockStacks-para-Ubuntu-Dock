@@ -2,7 +2,7 @@
 
 ![DockStacks 10 estable: Descargas desplegada con 70 elementos y los cuatro iconos propios](docs/capturas/09-portada-estable.webp)
 
-**Versión 14 estable · GNOME Shell 50 · Ubuntu Dock**
+**Versión 15 estable · GNOME Shell 50 · Ubuntu Dock**
 
 Carpetas y aplicaciones abiertas, a un clic del dock. Integra un stack de aplicaciones y accesos a **Descargas, Documentos e Imágenes**, con paneles de cuatro columnas y desplazamiento vertical.
 
@@ -104,6 +104,9 @@ Depende de estructuras internas de Ubuntu Dock; una actualización del dock pued
 
 ## Desactivar o desinstalar
 
+Para quitar DockStacks por completo, abre el gestor y selecciona **Mantenimiento → Desinstalar DockStacks**.
+El gestor pide confirmación y elimina la extensión, el gestor, el icono y el lanzador. Se conservan los ajustes, iconos personalizados y respaldos.
+
 Usa **Deshabilitar** en el gestor, o:
 
 ```bash
@@ -128,6 +131,6 @@ node tests/logica.mjs
 node tests/icon-paths.mjs
 ```
 
-Consulta el [historial de cambios](CHANGELOG.md) y las [notas de la versión 14](RELEASE-NOTES-v14.md).
+Consulta el [historial de cambios](CHANGELOG.md) y las [notas de la versión 15](RELEASE-NOTES-v15.md).
 
 Autor: Manuel Gonzalez. Código bajo [licencia MIT](LICENSE). Las capturas documentan interfaces y marcas de terceros, que conservan sus derechos. Los iconos propios fueron creados con asistencia de IA para DockStacks.
