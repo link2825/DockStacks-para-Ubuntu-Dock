@@ -2,7 +2,7 @@
 
 ![DockStacks 10 estable: Descargas desplegada con 70 elementos y los cuatro iconos propios](docs/capturas/09-portada-estable.webp)
 
-**Versión 13 estable · GNOME Shell 50 · Ubuntu Dock**
+**Versión 14 estable · GNOME Shell 50 · Ubuntu Dock**
 
 Carpetas y aplicaciones abiertas, a un clic del dock. Integra un stack de aplicaciones y accesos a **Descargas, Documentos e Imágenes**, con paneles de cuatro columnas y desplazamiento vertical.
 
@@ -48,7 +48,7 @@ El gestor guarda una copia local de los archivos que necesita; después de insta
 sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 libglib2.0-bin
 ```
 
-Para instalar solo la extensión: `bash instalar.sh`. El UUID `carpetas-isla@manuel.local` se conserva desde las primeras versiones para actualizar instalaciones existentes.
+`bash instalar.sh` realiza la misma instalación completa que `bash instalar-visual.sh`, incluido el icono del gestor. Si deseas usar únicamente la extensión, su ZIP se instala por separado con GNOME Extensions. El UUID `carpetas-isla@manuel.local` se conserva para actualizar instalaciones existentes.
 
 ## Actualizaciones desde GitHub
 
@@ -128,6 +128,6 @@ node tests/logica.mjs
 node tests/icon-paths.mjs
 ```
 
-Consulta el [historial de cambios](CHANGELOG.md) y las [notas de la versión 13](RELEASE-NOTES-v13.md).
+Consulta el [historial de cambios](CHANGELOG.md) y las [notas de la versión 14](RELEASE-NOTES-v14.md).
 
 Autor: Manuel Gonzalez. Código bajo [licencia MIT](LICENSE). Las capturas documentan interfaces y marcas de terceros, que conservan sus derechos. Los iconos propios fueron creados con asistencia de IA para DockStacks.

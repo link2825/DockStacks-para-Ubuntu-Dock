@@ -2,6 +2,13 @@
 
 La versión 10 es la primera publicación estable aprobada por el usuario. Las versiones 1–9 fueron iteraciones de desarrollo y pruebas.
 
+## Versión 14 — Apariencia y actualización del gestor
+
+- Un interruptor para activar DockStacks, con el estado sincronizado con GNOME Shell.
+- Acciones compactas. La instalación, la reparación y las acciones de actualización aparecen cuando corresponde.
+- El gestor se vuelve a abrir con el código instalado al completar una actualización iniciada desde la nueva interfaz.
+- Los dos instaladores del proyecto crean el lanzador y el icono del gestor.
+
 ## Versión 13 — Integración por eventos e instalación con reversión
 
 - Sustituye el sondeo del dock cada 500 ms por señales y conserva un reintento cuando el dock aún está iniciándose.

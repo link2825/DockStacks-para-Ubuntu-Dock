@@ -23,7 +23,7 @@ import zipfile
 REPO = 'link2825/DockStacks-para-Ubuntu-Dock'
 UUID = 'carpetas-isla@manuel.local'
 EXTENSION_SCHEMA = 'schemas/org.gnome.shell.extensions.carpetas-isla.gschema.xml'
-APP_VERSION = '13.0.0'
+APP_VERSION = '14.0.0'
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share')))
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
@@ -216,7 +216,7 @@ def install_command(*args, env=None):
     return result.stdout.strip()
 
 
-def install_preflight(visual):
+def install_preflight():
     if os.geteuid() == 0:
         raise UpdateError('Ejecuta el instalador con tu usuario normal, sin sudo.')
     missing = [name for name in ('gnome-shell', 'gnome-extensions', 'gsettings', 'glib-compile-schemas')
@@ -241,17 +241,16 @@ def install_preflight(visual):
         metadata = json.loads(package.read('metadata.json'))
         if metadata.get('uuid') != UUID or '50' not in metadata.get('shell-version', []):
             raise UpdateError('El ZIP no corresponde a DockStacks para GNOME Shell 50.')
-    if visual:
-        required = ('dockstacks.py', 'updates.py', 'instalar.sh')
-        if any(not (ROOT / name).is_file() for name in required):
-            raise UpdateError('Faltan archivos del gestor en el paquete.')
-        if not any((ROOT / name).is_file() for name in
-                   ('extension/assets/dockstacks.png', 'assets/dockstacks.png')):
-            raise UpdateError('Falta el icono del gestor en el paquete.')
-        if preferences().get('daily', False):
-            if not shutil.which('systemctl'):
-                raise UpdateError('Falta systemctl para la revisión diaria configurada.')
-            install_command('systemctl', '--user', 'show', '--property=Version', '--value')
+    required = ('dockstacks.py', 'updates.py', 'instalar.sh')
+    if any(not (ROOT / name).is_file() for name in required):
+        raise UpdateError('Faltan archivos del gestor en el paquete.')
+    if not any((ROOT / name).is_file() for name in
+               ('extension/assets/dockstacks.png', 'assets/dockstacks.png')):
+        raise UpdateError('Falta el icono del gestor en el paquete.')
+    if preferences().get('daily', False):
+        if not shutil.which('systemctl'):
+            raise UpdateError('Falta systemctl para la revisión diaria configurada.')
+        install_command('systemctl', '--user', 'show', '--property=Version', '--value')
 
     extensions = set(install_command('gnome-extensions', 'list').splitlines())
     if extensions.isdisjoint({'ubuntu-dock@ubuntu.com', 'dash-to-dock@micxgx.gmail.com'}):
@@ -338,8 +337,8 @@ def install_transaction(targets):
                 shutil.rmtree(directory, ignore_errors=True)
 
 
-def install_local(save_launcher=None, launcher_targets=()):
-    archive, registered, settings, runtime = install_preflight(save_launcher is not None)
+def install_local(save_launcher, launcher_targets):
+    archive, registered, settings, runtime = install_preflight()
     fd = os.open(runtime / 'dockstacks-install.lock', os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, 'w') as lock:
         try:
@@ -356,8 +355,7 @@ def install_local(save_launcher=None, launcher_targets=()):
                         raise UpdateError(f'El archivo instalado no coincide con el paquete: {name}')
             if not (EXTENSION / 'schemas/gschemas.compiled').stat().st_size:
                 raise UpdateError('GNOME no generó el esquema GSettings de la extensión.')
-            if save_launcher is not None:
-                save_launcher()
+            save_launcher()
             if registered:
                 try:
                     install_command('gnome-extensions', 'enable', UUID)
@@ -471,18 +469,7 @@ def main():
     actions.add_argument('--apply', metavar='TAG')
     actions.add_argument('--daily-setting', choices=['on', 'off'])
     actions.add_argument('--snooze', action='store_true')
-    actions.add_argument('--install-extension', action='store_true')
     args = parser.parse_args()
-    if args.install_extension:
-        try:
-            registered = install_local()
-        except Exception as error:
-            print(f'DockStacks: {error}', file=sys.stderr)
-            return 1
-        print('Extensión instalada. Cierra sesión y vuelve a entrar para cargarla.')
-        if not registered:
-            print(f'Después, habilítala con: gnome-extensions enable {UUID}')
-        return 0
     try:
         if args.check:
             result = check_release()
