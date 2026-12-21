@@ -2,7 +2,7 @@
 
 ![DockStacks 10 estable: Descargas desplegada con 70 elementos y los cuatro iconos propios](docs/capturas/09-portada-estable.webp)
 
-**Versión 13 estable · GNOME Shell 50 · Ubuntu Dock**
+**Versión 14 estable · GNOME Shell 50 · Ubuntu Dock**
 
 Carpetas y aplicaciones abiertas, a un clic del dock. Integra un stack de aplicaciones y accesos a **Descargas, Documentos e Imágenes**, con paneles de cuatro columnas y desplazamiento vertical.
 
@@ -14,13 +14,21 @@ La base visual (versión 10) fue aprobada por Manuel después de las pruebas en 
 - **Clic derecho sobre una aplicación:** menú anclado al icono con **Cerrar aplicación**, manteniendo visible el stack. Solicita cierre normal, sin forzar la pérdida de documentos.
 - **Nombres al pasar el ratón** por los controles del dock y las aplicaciones del stack; la versión 12 corrige su visibilidad con etiquetas nativas sobre el dock.
 - **Carpetas:** lista completa de elementos no ocultos, cuatro columnas, scroll y apertura con las aplicaciones predeterminadas.
-- **Gestor visual:** instalar/actualizar, habilitar/deshabilitar, consultar estado y personalizar iconos.
+- **Gestor visual:** interruptor para activar DockStacks, estado sincronizado con GNOME Shell y acceso a la personalización de iconos.
 - **Iconos propios:** identidad de DockStacks y cuatro diseños para aplicaciones, Descargas, Documentos e Imágenes.
 - **Personalización:** nombres del tema o imágenes PNG/SVG, vista previa y aplicación inmediata.
 - **Restaurar iconos por defecto:** recupera los cuatro diseños; también se puede restaurar cada fila por separado.
 - El selector abre una subcarpeta del tema activo que contiene imágenes; reconoce temas del sistema y del usuario.
 
-## Novedades de v13.0.0
+## Novedades de v14.0.0
+
+- **Un interruptor** habilita y deshabilita DockStacks y refleja los cambios de GNOME Shell.
+- **Botones compactos y acciones contextuales.** Instalar y Reparar aparecen cuando corresponde. **Actualizar ahora**, **Ver cambios** y **Más tarde** aparecen cuando hay una actualización disponible.
+- **Reapertura automática del gestor** al completar una actualización iniciada desde v14. Ambos instaladores crean el lanzador y el icono del gestor.
+
+[Notas de la Release v14.0.0](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/releases/tag/v14.0.0).
+
+### Mejoras del dock y del instalador incorporadas en v13
 
 - **Dock por eventos.** DockStacks responde a los cambios del dock, las ventanas y los monitores. Se elimina el sondeo cada 500 ms y se conserva un reintento si el dock aún está arrancando.
 - **Recuperación del dock.** DockStacks restaura la opción de mostrar aplicaciones abiertas cuando Ubuntu Dock se desactiva y vuelve a integrarse cuando se activa de nuevo.
@@ -30,9 +38,9 @@ Validada en una VM con Ubuntu 26.04.1 LTS, GNOME Shell 50.1 y Ubuntu Dock. [Nota
 
 ## Instalación y actualización
 
-Si ya tienes DockStacks v12, abre el gestor y pulsa **Buscar actualizaciones → Actualizar ahora**. Al terminar, cierra sesión en GNOME y vuelve a entrar.
+Si ya tienes DockStacks, abre el gestor y pulsa **Buscar → Actualizar ahora** (en v13, el primer botón se llama **Buscar actualizaciones**). Al actualizar desde v13, vuelve a abrir el gestor para ver el diseño nuevo. Cierra sesión en GNOME y vuelve a entrar para cargar la extensión del dock.
 
-Para una instalación nueva, descarga [DockStacks-v13.0.0.zip](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/releases/download/v13.0.0/DockStacks-v13.0.0.zip), descomprímelo y abre una terminal en la carpeta:
+Para una instalación nueva, descarga [DockStacks-v14.0.0.zip](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/releases/download/v14.0.0/DockStacks-v14.0.0.zip), descomprímelo y abre una terminal en la carpeta:
 
 ```bash
 bash instalar-visual.sh
@@ -62,15 +70,15 @@ Para instalar solo la extensión: `bash instalar.sh`. El UUID `carpetas-isla@man
 
 ## Actualizaciones desde GitHub
 
-El gestor comprueba la última **Release estable** al abrirse y ofrece **Buscar actualizaciones**, **Ver cambios**, **Actualizar ahora** y **Más tarde**. No instala nada por su cuenta. No confunde cambios de `main`, borradores o versiones de prueba con publicaciones estables.
+El gestor comprueba la última **Release estable** al abrirse. Puedes volver a consultar con **Buscar**. Cuando hay una actualización, aparecen **Ver cambios**, **Actualizar ahora** y **Más tarde**. No instala nada por su cuenta. No confunde cambios de `main`, borradores o versiones de prueba con publicaciones estables.
 
-El interruptor **Revisar actualizaciones diariamente** es opcional y está **desactivado por defecto**. Activarlo configura un temporizador `systemd --user` que puede avisar aunque el gestor esté cerrado. Desactivarlo detiene el temporizador y cualquier revisión en curso. No necesita sudo. Puedes comprobar manualmente en cualquier momento.
+El interruptor **Revisión diaria** es opcional y está **desactivado por defecto**. Activarlo configura un temporizador `systemd --user` que puede avisar aunque el gestor esté cerrado. Desactivarlo detiene el temporizador y cualquier revisión en curso. No necesita sudo. Puedes comprobar manualmente en cualquier momento.
 
 **Actualizar ahora** descarga el paquete oficial, verifica el SHA-256 informado por GitHub, guarda un respaldo y conserva tus iconos, ajustes y estado de habilitación. Después pide cerrar el gestor y cerrar sesión. Si falla la instalación intenta restaurar los archivos anteriores. **Más tarde** pospone el aviso 24 horas; no impide una búsqueda o actualización manual.
 
 El gestor muestra los fallos de conexión sin afirmar que está actualizado. Si no hay ninguna Release publicada o su paquete aún no está disponible, lo indica. La primera instalación del sistema de actualizaciones requiere descargar e instalar esta versión; después las versiones nuevas se ofrecen desde el gestor.
 
-Consulta el [manual de botones](docs/MANUAL.md) y la [guía de publicación de Releases](docs/PUBLICAR-RELEASE.md).
+Consulta el [manual del gestor v14](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/blob/v14.0.0/docs/MANUAL.md) y la [guía de publicación de Releases](docs/PUBLICAR-RELEASE.md).
 
 ## Uso y personalización
 
@@ -138,6 +146,6 @@ node tests/logica.mjs
 node tests/icon-paths.mjs
 ```
 
-Consulta el [historial de cambios de la versión publicada](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/blob/v13.0.0/CHANGELOG.md) y las [notas de la versión 13](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/releases/tag/v13.0.0).
+Consulta el [historial de cambios de la versión publicada](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/blob/v14.0.0/CHANGELOG.md) y las [notas de la versión 14](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/releases/tag/v14.0.0).
 
 Autor: Manuel Gonzalez. Código bajo [licencia MIT](LICENSE). Las capturas documentan interfaces y marcas de terceros, que conservan sus derechos. Los iconos propios fueron creados con asistencia de IA para DockStacks.
