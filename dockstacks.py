@@ -120,7 +120,7 @@ class Manager(Adw.Application):
         if self.get_active_window():
             self.get_active_window().present()
             return
-        self.window = Adw.ApplicationWindow(application=self, title='DockStacks · estable 12',
+        self.window = Adw.ApplicationWindow(application=self, title=f'DockStacks · {updates.APP_VERSION}',
                                            default_width=620, default_height=780)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.append(Adw.HeaderBar())
@@ -368,5 +368,5 @@ if __name__ == '__main__':
     GLib.set_application_name('DockStacks')
     GLib.set_prgname('com.github.link2825.DockStacks')
     Gtk.Window.set_default_icon_name('com.github.link2825.DockStacks')
-    print('DockStacks: iniciando gestor de estable 12', flush=True)
+    print(f'DockStacks {updates.APP_VERSION}', flush=True)
     sys.exit(Manager().run(sys.argv))

@@ -1,4 +1,4 @@
-# DockStacks 12 estable
+# DockStacks 13 estable
 
 Descomprime el proyecto, abre una terminal en esta carpeta y ejecuta:
 
@@ -14,4 +14,4 @@ Consulta README.md para requisitos, funciones y limitaciones. Versión aprobada 
 
 Incluye actualizaciones desde Releases de GitHub. La revisión diaria es opcional y está desactivada inicialmente. Usa Buscar actualizaciones para revisar manualmente. Consulta docs/MANUAL.md.
 
-Si ya tienes la versión 11, para probar el actualizador usa Buscar actualizaciones y Actualizar ahora en el gestor. Después cierra sesión. La versión 12 corrige los títulos al pasar el ratón; consulta RELEASE-NOTES-v12.md.
+Si ya tienes DockStacks, usa **Buscar actualizaciones** y **Actualizar ahora** en el gestor. Después cierra sesión y vuelve a entrar. Consulta las [notas de la versión 13](RELEASE-NOTES-v13.md).

@@ -2,6 +2,13 @@
 
 La versión 10 es la primera publicación estable aprobada por el usuario. Las versiones 1–9 fueron iteraciones de desarrollo y pruebas.
 
+## Versión 13 — Integración por eventos e instalación con reversión
+
+- Sustituye el sondeo del dock cada 500 ms por señales y conserva un reintento cuando el dock aún está iniciándose.
+- Recupera la integración cuando Ubuntu Dock vuelve a estar disponible y restaura su preferencia de mostrar aplicaciones al desvincularse.
+- Comprueba las dependencias antes de instalar. Si falla una operación obligatoria, restaura los archivos anteriores y retira los nuevos.
+- Validada en una VM con Ubuntu 26.04.1, GNOME Shell 50.1 y Ubuntu Dock.
+
 ## Versión 12 — Títulos visibles en los controles (2 de noviembre de 2026)
 
 - Corrige los títulos de Aplicaciones abiertas, Descargas, Documentos e Imágenes al pasar el ratón.
