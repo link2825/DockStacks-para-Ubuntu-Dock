@@ -90,12 +90,18 @@ class UpdateTests(unittest.TestCase):
     def test_install_preserves_disabled_and_rollback(self):
         for directory in [updates.MANAGER, updates.EXTENSION]:
             directory.mkdir();(directory/'old').write_text('original')
+        older = updates.STATE / 'backup-1'
+        older.mkdir(parents=True)
+        unrelated = updates.STATE / 'backup-notes'
+        unrelated.mkdir()
         commands=[]
         def successful(args, **kwargs):
             commands.append(args)
             return types.SimpleNamespace(stdout='other-extension\n')
         backup=updates.install_downloaded(self.root,runner=successful)
         self.assertTrue(Path(backup).is_dir())
+        self.assertFalse(older.exists())
+        self.assertTrue(unrelated.is_dir())
         self.assertIn(['gnome-extensions','disable',updates.UUID],commands)
         def failed(args, **kwargs):
             if args[0]=='bash':
@@ -104,6 +110,7 @@ class UpdateTests(unittest.TestCase):
             return types.SimpleNamespace(stdout=updates.UUID+'\n')
         with self.assertRaises(updates.UpdateError):updates.install_downloaded(self.root,runner=failed)
         self.assertEqual((updates.MANAGER/'old').read_text(),'original')
+        self.assertEqual(set(updates.STATE.glob('backup-*')), {Path(backup), unrelated})
 
     def test_local_install_transaction_restores_existing_and_removes_new_files(self):
         installed = self.root / 'installed'

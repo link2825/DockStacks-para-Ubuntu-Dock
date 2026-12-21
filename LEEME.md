@@ -1,4 +1,4 @@
-# DockStacks 16 estable
+# DockStacks 17 estable
 
 Descomprime el proyecto, abre una terminal en esta carpeta y ejecuta:
 
@@ -14,4 +14,4 @@ Consulta README.md para requisitos, funciones y limitaciones. Versión aprobada 
 
 Incluye actualizaciones desde Releases de GitHub. La revisión diaria es opcional y está desactivada inicialmente. Usa Buscar actualizaciones para revisar manualmente. Consulta docs/MANUAL.md.
 
-Si ya tienes DockStacks, usa **Buscar** y **Actualizar ahora** en el gestor. Cuando aparezca el aviso, guarda tu trabajo y usa **Cerrar sesión**. Vuelve a entrar para cargar la extensión. Consulta las [notas de la versión 16](RELEASE-NOTES-v16.md).
+Si ya tienes DockStacks, usa **Buscar** y **Actualizar ahora** en el gestor. Cuando aparezca el aviso, guarda tu trabajo y usa **Cerrar sesión**. Vuelve a entrar para cargar la extensión. Consulta las [notas de la versión 17](RELEASE-NOTES-v17.md).

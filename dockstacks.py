@@ -220,6 +220,9 @@ class Manager(Adw.Application):
         self.window.present()
         self.watch_extension()
         self.check_updates()
+        if self._reopened_after_install:
+            # The preceding version may have installed this release without pruning.
+            self.updater_command(['--prune-backups'], 'prune-backups')
 
     def watch_extension(self):
         if not self._extension_subscription:

@@ -23,7 +23,7 @@ import zipfile
 REPO = 'link2825/DockStacks-para-Ubuntu-Dock'
 UUID = 'carpetas-isla@manuel.local'
 EXTENSION_SCHEMA = 'schemas/org.gnome.shell.extensions.carpetas-isla.gschema.xml'
-APP_VERSION = '16.0.0'
+APP_VERSION = '17.0.0'
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share')))
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
@@ -502,6 +502,19 @@ def update_lock():
         yield
 
 
+def prune_update_backups(keep=None):
+    backups = [path for path in STATE.glob('backup-*')
+               if re.fullmatch(r'backup-\d+', path.name) and not path.is_symlink() and path.is_dir()]
+    if keep is None:
+        keep = max(backups, key=lambda path: int(path.name.removeprefix('backup-')), default=None)
+    for previous in backups:
+        if previous != keep:
+            try:
+                shutil.rmtree(previous)
+            except OSError as error:
+                print(f'No se pudo retirar el respaldo anterior {previous}: {error}', file=sys.stderr)
+
+
 def install_downloaded(root, runner=subprocess.run):
     # Keep both components for rollback; do not read or overwrite dconf/icon choices.
     enabled = runner(['gnome-extensions', 'list', '--enabled'], check=True,
@@ -509,22 +522,34 @@ def install_downloaded(root, runner=subprocess.run):
     was_enabled = UUID in enabled
     backup = STATE / ('backup-' + str(time.time_ns()))
     backup.mkdir(parents=True)
-    for name, target in [('manager', MANAGER), ('extension', EXTENSION)]:
-        if target.is_dir():
-            shutil.copytree(target, backup / name)
+    components = [('manager', MANAGER), ('extension', EXTENSION)]
+    try:
+        for name, target in components:
+            if target.is_dir():
+                shutil.copytree(target, backup / name, symlinks=True)
+    except OSError:
+        shutil.rmtree(backup, ignore_errors=True)
+        raise
     try:
         runner(['bash', str(root / 'instalar-visual.sh')], check=True,
                capture_output=True, text=True, timeout=120, cwd=root)
         if not was_enabled:
             runner(['gnome-extensions', 'disable', UUID], check=True,
                    capture_output=True, text=True, timeout=15)
-    except Exception:
-        for name, target in [('manager', MANAGER), ('extension', EXTENSION)]:
-            if (backup / name).exists():
-                if target.exists():
-                    shutil.rmtree(target)
-                shutil.copytree(backup / name, target)
-        raise UpdateError('La instalación falló; se restauraron los archivos anteriores. Cierra sesión y vuelve a entrar.')
+    except Exception as error:
+        try:
+            for name, target in components:
+                if (backup / name).exists():
+                    if target.exists():
+                        shutil.rmtree(target)
+                    shutil.copytree(backup / name, target, symlinks=True)
+        except OSError as rollback_error:
+            raise UpdateError(f'La instalación falló y la restauración no se completó. '
+                              f'Se conserva el respaldo en {backup}. {rollback_error}') from error
+        shutil.rmtree(backup, ignore_errors=True)
+        raise UpdateError('La instalación falló; se restauraron los archivos anteriores. '
+                          'Cierra sesión y vuelve a entrar.') from error
+    prune_update_backups(backup)
     return str(backup)
 
 
@@ -560,6 +585,7 @@ def main():
     actions.add_argument('--daily-setting', choices=['on', 'off'])
     actions.add_argument('--snooze', action='store_true')
     actions.add_argument('--uninstall', action='store_true')
+    actions.add_argument('--prune-backups', action='store_true')
     args = parser.parse_args()
     try:
         if args.check:
@@ -573,6 +599,10 @@ def main():
             result = {'daily': args.daily_setting == 'on'}
         elif args.uninstall:
             result = uninstall_local()
+        elif args.prune_backups:
+            with update_lock():
+                prune_update_backups()
+            result = {}
         else:
             snooze()
             result = {'postponed': True}

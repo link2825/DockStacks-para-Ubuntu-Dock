@@ -38,7 +38,7 @@ Al pasar el ratón por los cuatro controles aparecen Aplicaciones abiertas, Desc
 
 Desde la versión 14, el gestor se vuelve a abrir al terminar la actualización. Si aparece el aviso de que GNOME aún debe cargar la extensión nueva, guarda tu trabajo y usa **Cerrar sesión** en el aviso. Vuelve a entrar para cargar la extensión. Al actualizar desde la versión 13, también puedes volver a abrir el gestor para ver antes la interfaz nueva.
 
-Los respaldos de actualización quedan en el directorio de estado del usuario, normalmente `~/.local/state/dockstacks/backup-*`. No contienen tus documentos personales; incluyen los archivos del gestor y extensión anteriores.
+DockStacks conserva un respaldo de la versión anterior en `~/.local/state/dockstacks/backup-*`, con el gestor y la extensión. Solo retira los respaldos más antiguos después de que la actualización se completa.
 
 ## Desinstalar DockStacks
 

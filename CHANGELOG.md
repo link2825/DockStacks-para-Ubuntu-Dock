@@ -2,6 +2,11 @@
 
 La versión 10 es la primera publicación estable aprobada por el usuario. Las versiones 1–9 fueron iteraciones de desarrollo y pruebas.
 
+## Versión 17 — Ahorro de almacenamiento
+
+- Conserva un único respaldo del gestor y la extensión.
+- Retira los respaldos anteriores tras completar una actualización. Si falla, usa el respaldo de esa operación para restaurar los archivos.
+
 ## Versión 16 — Aviso para cargar la extensión actualizada
 
 - El gestor avisa cuando GNOME Shell todavía tiene cargada la extensión anterior.
