@@ -2,7 +2,7 @@
 
 ![DockStacks 10 estable: Descargas desplegada con 70 elementos y los cuatro iconos propios](docs/capturas/09-portada-estable.webp)
 
-**Versión 15 estable · GNOME Shell 50 · Ubuntu Dock**
+**Versión 16 estable · GNOME Shell 50 · Ubuntu Dock**
 
 Carpetas y aplicaciones abiertas, a un clic del dock. Integra un stack de aplicaciones y accesos a **Descargas, Documentos e Imágenes**, con paneles de cuatro columnas y desplazamiento vertical.
 
@@ -20,7 +20,13 @@ La base visual (versión 10) fue aprobada por Manuel después de las pruebas en 
 - **Restaurar iconos por defecto:** recupera los cuatro diseños; también se puede restaurar cada fila por separado.
 - El selector abre una subcarpeta del tema activo que contiene imágenes; reconoce temas del sistema y del usuario.
 
-## Novedades de v15.0.0
+## Novedades de v16.0.0
+
+- **Aviso para cargar la extensión nueva.** Tras actualizar, el gestor vuelve a abrirse y ofrece **Cerrar sesión** si GNOME Shell aún necesita recargar el dock. Guarda tu trabajo antes de pulsarlo y vuelve a entrar para aplicar la actualización.
+
+[Notas de la Release v16.0.0](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/releases/tag/v16.0.0).
+
+### Desinstalador gráfico incorporado en v15
 
 - **Desinstalador gráfico.** Desde **Mantenimiento → Desinstalar DockStacks**, el gestor pide confirmación antes de quitar la extensión, el gestor, su lanzador, el icono y la revisión diaria. Se conservan los ajustes, iconos personalizados y respaldos.
 
@@ -44,9 +50,9 @@ Validada en una VM con Ubuntu 26.04.1 LTS, GNOME Shell 50.1 y Ubuntu Dock. [Nota
 
 ## Instalación y actualización
 
-Si ya tienes DockStacks, abre el gestor y pulsa **Buscar → Actualizar ahora** (en v13, el primer botón se llama **Buscar actualizaciones**). Al actualizar desde v13, vuelve a abrir el gestor para ver el diseño nuevo. Cierra sesión en GNOME y vuelve a entrar para cargar la extensión del dock.
+Si ya tienes DockStacks, abre el gestor y pulsa **Buscar → Actualizar ahora** (en v13, el primer botón se llama **Buscar actualizaciones**). Al terminar, el gestor se abre con la versión nueva. Si aparece el aviso, guarda tu trabajo, pulsa **Cerrar sesión** y vuelve a entrar para cargar la extensión del dock. Si actualizas desde v13, vuelve a abrir el gestor manualmente.
 
-Para una instalación nueva, descarga [DockStacks-v15.0.0.zip](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/releases/download/v15.0.0/DockStacks-v15.0.0.zip), descomprímelo y abre una terminal en la carpeta:
+Para una instalación nueva, descarga [DockStacks-v16.0.0.zip](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/releases/download/v16.0.0/DockStacks-v16.0.0.zip), descomprímelo y abre una terminal en la carpeta:
 
 ```bash
 bash instalar-visual.sh
@@ -84,7 +90,7 @@ El interruptor **Revisión diaria** es opcional y está **desactivado por defect
 
 El gestor muestra los fallos de conexión sin afirmar que está actualizado. Si no hay ninguna Release publicada o su paquete aún no está disponible, lo indica. La primera instalación del sistema de actualizaciones requiere descargar e instalar esta versión; después las versiones nuevas se ofrecen desde el gestor.
 
-Consulta el [manual del gestor v15](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/blob/v15.0.0/docs/MANUAL.md) y la [guía de publicación de Releases](docs/PUBLICAR-RELEASE.md).
+Consulta el [manual del gestor v16](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/blob/v16.0.0/docs/MANUAL.md) y la [guía de publicación de Releases](docs/PUBLICAR-RELEASE.md).
 
 ## Uso y personalización
 
@@ -154,6 +160,6 @@ node tests/logica.mjs
 node tests/icon-paths.mjs
 ```
 
-Consulta el [historial de cambios de la versión publicada](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/blob/v15.0.0/CHANGELOG.md) y las [notas de la versión 15](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/releases/tag/v15.0.0).
+Consulta el [historial de cambios de la versión publicada](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/blob/v16.0.0/CHANGELOG.md) y las [notas de la versión 16](https://github.com/link2825/DockStacks-para-Ubuntu-Dock/releases/tag/v16.0.0).
 
 Autor: Manuel Gonzalez. Código bajo [licencia MIT](LICENSE). Las capturas documentan interfaces y marcas de terceros, que conservan sus derechos. Los iconos propios fueron creados con asistencia de IA para DockStacks.
