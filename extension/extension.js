@@ -45,17 +45,66 @@ export default class FolderIsland extends Extension {
         this._iconsChanged = this._settings.connect('changed', (_settings, key) => {
             if (key.startsWith('icon-')) this._updateIcons();
         });
-        this._enableStackMode();
+        this._signals = [];
+        this._dockSignals = [];
+        this._windowSignals = new Map();
+        this._sources = new Map();
         this._manager = new PopupMenu.PopupMenuManager(Main.layoutManager);
-        this._overviewShow = Main.overview.connect('showing', () => {
+        const watch = (object, signal, callback) =>
+            this._signals.push([object, object.connect(signal, callback)]);
+        watch(Main.overview, 'showing', () => {
             for (const state of this._menus) state.menu.close();
         });
-        this._syncDock();
-        // Reconnect when Ubuntu Dock is enabled later or rebuilds a monitor.
-        this._dockTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
-            this._syncDock();
-            return GLib.SOURCE_CONTINUE;
+        const dockChanged = (_group, child) => {
+            if (child.name === 'dashtodockContainer') this._queueDockSync();
+        };
+        watch(Main.uiGroup, 'child-added', dockChanged);
+        watch(Main.uiGroup, 'child-removed', dockChanged);
+        watch(Main.layoutManager, 'monitors-changed', () => this._queueDockSync());
+        watch(Main.extensionManager, 'extension-state-changed', (_manager, extension) => {
+            if (extension.uuid === 'ubuntu-dock@ubuntu.com' ||
+                extension.uuid === 'dash-to-dock@micxgx.gmail.com')
+                this._queueDockSync();
         });
+        watch(St.ThemeContext.get_for_stage(global.stage), 'changed', () => this._queueDockLayout());
+        watch(global.display, 'workareas-changed', () => this._queueDockLayout());
+        watch(global.display, 'window-created', () => this._queueStackRefresh());
+        watch(Shell.AppSystem.get_default(), 'app-state-changed', () => this._queueStackRefresh());
+        watch(Shell.WindowTracker.get_default(), 'tracked-windows-changed', () => this._queueStackRefresh());
+        this._queueDockSync();
+    }
+
+    _schedule(name, addSource, callback) {
+        if (!this._alive || this._sources.has(name)) return;
+        const id = addSource(() => {
+            this._sources.delete(name);
+            callback();
+            return GLib.SOURCE_REMOVE;
+        });
+        this._sources.set(name, id);
+    }
+
+    _queueIdle(name, callback) {
+        this._schedule(name, source => GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, source), callback);
+    }
+
+    _queueDockSync() {
+        this._queueIdle('dock', () => {
+            if (!this._syncDock()) {
+                // Allow a dock still being constructed to finish, once per change.
+                this._schedule('dock-retry',
+                    source => GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, source),
+                    () => this._syncDock());
+            }
+        });
+    }
+
+    _queueDockLayout() {
+        this._queueIdle('layout', () => this._updateDockLayout());
+    }
+
+    _queueStackRefresh() {
+        this._queueIdle('stack', () => this._refreshStack());
     }
 
     _defaultIcon(key) {
@@ -100,31 +149,52 @@ export default class FolderIsland extends Extension {
     }
 
     _syncDock() {
-        if (!this._alive) return;
         const found = this._findDock();
         if (!found) {
             this._removeIsland();
-            return;
+            return false;
         }
-        if (this._dockBox !== found.actor || !this._island) {
+        if (this._dockBox !== found.actor || this._dash !== found.dash || !this._island) {
             this._removeIsland();
             this._dockBox = found.actor;
             this._dash = found.dash;
-            this._createIsland();
-            // Keep our controls outside the scrolling applications area.
-            const host = this._dash._dashContainer;
-            host.insert_child_above(this._island, this._dash._scrollView);
-            this._installSpaceBudget();
+            try {
+                this._createIsland();
+                // Keep our controls outside the scrolling applications area.
+                this._dash._dashContainer.insert_child_above(this._island, this._dash._scrollView);
+                this._installSpaceBudget();
+                for (const signal of ['icon-size-changed', 'notify::allocation']) {
+                    const id = this._dash.connect(signal, () => this._queueDockLayout());
+                    this._dockSignals.push([this._dash, id]);
+                }
+                this._enableStackMode();
+            } catch (error) {
+                this._removeIsland();
+                console.error('DockStacks: could not attach to Ubuntu Dock', error);
+                return false;
+            }
+            this._refreshStack();
         }
+        this._updateDockLayout();
+        const retry = this._sources.get('dock-retry');
+        if (retry) {
+            GLib.Source.remove(retry);
+            this._sources.delete('dock-retry');
+        }
+        return true;
+    }
+
+    _updateDockLayout() {
+        if (!this._island) return;
         const horizontal = this._dash._isHorizontal !== false;
-        this._island.orientation = horizontal ? Clutter.Orientation.HORIZONTAL : Clutter.Orientation.VERTICAL;
-        this._separator.set_style(horizontal
-            ? 'width: 1px; height: 32px; margin: 0 8px; background-color: rgba(255,255,255,0.25);'
-            : 'height: 1px; width: 32px; margin: 8px 0; background-color: rgba(255,255,255,0.25);');
-        const size = Math.max(16, Math.min(96, this._dash.iconSize));
-        for (const icon of this._buttons) icon.icon_size = size;
+        if (this._layoutHorizontal !== horizontal) {
+            this._layoutHorizontal = horizontal;
+            this._island.orientation = horizontal ? Clutter.Orientation.HORIZONTAL : Clutter.Orientation.VERTICAL;
+            this._separator.set_style(horizontal
+                ? 'width: 1px; height: 32px; margin: 0 8px; background-color: rgba(255,255,255,0.25);'
+                : 'height: 1px; width: 32px; margin: 8px 0; background-color: rgba(255,255,255,0.25);');
+        }
         this._syncSpaceBudget();
-        this._refreshStack();
     }
 
     _createIsland() {
@@ -133,12 +203,12 @@ export default class FolderIsland extends Extension {
         this._separator = new St.Widget({x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER});
         this._island.add_child(this._separator);
-        this._island.connect('destroy', () => {
-            this._removeSpaceBudget();
-            this._clearMenus();
+        const island = this._island;
+        island.connect('destroy', () => {
+            if (this._island !== island) return;
             this._island = null;
-            this._dockBox = null;
-            this._dash = null;
+            this._removeIsland();
+            this._queueDockSync();
         });
         const monitor = Main.layoutManager.primaryMonitor;
         const [dockX, dockY] = this._dockBox.get_transformed_position();
@@ -210,7 +280,9 @@ export default class FolderIsland extends Extension {
     _reservedSize() {
         if (!this._island || !this._dash) return 0;
         const size = Math.max(16, Math.min(96, this._dash.iconSize));
-        for (const icon of this._buttons) icon.icon_size = size;
+        for (const icon of this._buttons) {
+            if (icon.icon_size !== size) icon.icon_size = size;
+        }
         const horizontal = this._dash._isHorizontal !== false;
         const [, natural] = horizontal
             ? this._island.get_preferred_width(-1) : this._island.get_preferred_height(-1);
@@ -414,6 +486,20 @@ export default class FolderIsland extends Extension {
 
     _refreshStack() {
         if (!this._stackState) return;
+        const windows = new Set(global.get_window_actors().map(actor => actor.meta_window));
+        for (const [window, ids] of this._windowSignals) {
+            if (windows.has(window)) continue;
+            for (const id of ids) window.disconnect(id);
+            this._windowSignals.delete(window);
+        }
+        for (const window of windows) {
+            if (!window || this._windowSignals.has(window)) continue;
+            const refresh = () => this._queueStackRefresh();
+            this._windowSignals.set(window, [
+                window.connect('notify::title', refresh),
+                window.connect('notify::skip-taskbar', refresh),
+            ]);
+        }
         const entries = this._runningEntries();
         const count = String(entries.length);
         if (this._runningBadge.text !== count) this._runningBadge.text = count;
@@ -535,8 +621,16 @@ export default class FolderIsland extends Extension {
     }
 
     _removeIsland() {
+        for (const [object, id] of this._dockSignals) object.disconnect(id);
+        this._dockSignals = [];
+        for (const [window, ids] of this._windowSignals) {
+            for (const id of ids) window.disconnect(id);
+        }
+        this._windowSignals.clear();
         this._removeSpaceBudget();
         this._clearMenus();
+        this._restoreStackMode();
+        this._layoutHorizontal = null;
         const island = this._island;
         this._island = null;
         if (island) {
@@ -645,12 +739,11 @@ export default class FolderIsland extends Extension {
 
     disable() {
         this._alive = false;
-        if (this._dockTimer) GLib.Source.remove(this._dockTimer);
-        this._dockTimer = 0;
-        if (this._overviewShow) Main.overview.disconnect(this._overviewShow);
-        this._overviewShow = 0;
+        for (const id of this._sources.values()) GLib.Source.remove(id);
+        this._sources.clear();
+        for (const [object, id] of this._signals) object.disconnect(id);
+        this._signals = [];
         this._removeIsland();
-        this._restoreStackMode();
         this._manager = null;
         if (this._iconsChanged) this._settings.disconnect(this._iconsChanged);
         this._iconsChanged = 0;

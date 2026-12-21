@@ -1,6 +1,6 @@
 {
-  "version": "12.0.0",
-  "extension_version": 12,
-  "channel": "stable",
-  "asset": "DockStacks-v12.0.0.zip"
+  "version": "13.0.0",
+  "extension_version": 13,
+  "channel": "beta",
+  "asset": "DockStacks-v13.0.0-beta.zip"
 }

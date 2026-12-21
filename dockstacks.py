@@ -17,7 +17,7 @@ except (ImportError, ValueError) as error:
     message = ('Faltan los componentes gráficos de GNOME. Instala:\n'
                'sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 libglib2.0-bin\n\n' + str(error))
     print(message, file=sys.stderr)
-    if shutil.which('zenity'):
+    if '--install' not in sys.argv and shutil.which('zenity'):
         subprocess.run(['zenity', '--error', '--text', message], check=False)
     sys.exit(1)
 
@@ -26,6 +26,9 @@ ROOT = Path(__file__).resolve().parent
 DATA = Path(GLib.get_user_data_dir())
 INSTALLED = DATA / 'gnome-shell/extensions' / UUID
 MANAGER = DATA / 'dockstacks/manager'
+LAUNCHER = DATA / 'applications/com.github.link2825.DockStacks.desktop'
+LEGACY_LAUNCHER = DATA / 'applications/dockstacks.desktop'
+ICON = DATA / 'icons/hicolor/256x256/apps/com.github.link2825.DockStacks.png'
 
 
 def unpack_info(reply):
@@ -49,6 +52,8 @@ def save_launcher():
     MANAGER.mkdir(parents=True, exist_ok=True)
     for name in ('dockstacks.py', 'updates.py', 'instalar.sh', 'carpetas-isla@manuel.local.shell-extension.zip'):
         source, target = ROOT / name, MANAGER / name
+        if target.is_symlink():
+            raise OSError(f'El destino es un enlace simbólico: {target}')
         if source.resolve() != target.resolve():
             shutil.copy2(source, target)
     asset = ROOT / 'extension/assets/dockstacks.png'
@@ -56,33 +61,48 @@ def save_launcher():
         asset = ROOT / 'assets/dockstacks.png'
     if asset.is_file():
         bundled_icon = MANAGER / 'assets/dockstacks.png'
+        if bundled_icon.parent.is_symlink() or bundled_icon.is_symlink():
+            raise OSError(f'El destino del icono es un enlace simbólico: {bundled_icon}')
         bundled_icon.parent.mkdir(parents=True, exist_ok=True)
         if asset.resolve() != bundled_icon.resolve():
             shutil.copy2(asset, bundled_icon)
-        icon_directory = DATA / 'icons/hicolor/256x256/apps'
-        icon_directory.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(asset, icon_directory / 'com.github.link2825.DockStacks.png')
-        # GTK searches hicolor even when a custom icon theme is active.
-        if shutil.which('gtk-update-icon-cache'):
-            subprocess.run(['gtk-update-icon-cache', '--force', '--ignore-theme-index',
-                            str(DATA / 'icons/hicolor')], check=False,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    applications = DATA / 'applications' 
-    applications.mkdir(parents=True, exist_ok=True)
+        ICON.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(asset, ICON)
+    LAUNCHER.parent.mkdir(parents=True, exist_ok=True)
     # Desktop Entry quoting: escape backslash, quote, backtick and dollar sign.
     script = str(MANAGER / 'dockstacks.py')
     for char in ('\\', '"', '`', '$'):
         script = script.replace(char, '\\' + char)
     script = script.replace('%', '%%')
-    (applications / 'com.github.link2825.DockStacks.desktop').write_text(
+    LAUNCHER.write_text(
         '[Desktop Entry]\nType=Application\nName=DockStacks\n'
         'Comment=Administrar DockStacks e iconos de Ubuntu Dock\n'
         f'Exec=/usr/bin/python3 "{script}"\n'
         'Icon=com.github.link2825.DockStacks\nStartupWMClass=com.github.link2825.DockStacks\nTerminal=false\nCategories=Settings;Utility;\n', encoding='utf-8')
 
-    old_launcher = applications / 'dockstacks.desktop'
-    if old_launcher.is_file() and 'dockstacks/manager' in old_launcher.read_text():
-        old_launcher.unlink()
+    if LEGACY_LAUNCHER.is_file() and 'dockstacks/manager' in LEGACY_LAUNCHER.read_text():
+        LEGACY_LAUNCHER.unlink()
+
+
+def install_manager():
+    try:
+        registered = updates.install_local(save_launcher, (MANAGER, ICON, LAUNCHER, LEGACY_LAUNCHER))
+    except Exception as error:
+        print(f'DockStacks: {error}', file=sys.stderr)
+        return 1
+    # These optional services run only once the required files are installed.
+    try:
+        if shutil.which('gtk-update-icon-cache'):
+            subprocess.run(['gtk-update-icon-cache', '--force', '--ignore-theme-index',
+                            str(DATA / 'icons/hicolor')], check=False, timeout=15,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        updates.restore_timer()
+    except Exception as error:
+        print(f'DockStacks instalado. Falló la configuración opcional: {error}')
+    print('DockStacks instalado. Cierra sesión y vuelve a entrar para cargar la extensión.')
+    if not registered:
+        print(f'Después, habilítala con: gnome-extensions enable {UUID}')
+    return 0
 
 
 class Manager(Adw.Application):
@@ -208,7 +228,8 @@ class Manager(Adw.Application):
         if os.geteuid() == 0:
             self.message.set_text('Abre DockStacks con tu usuario normal, sin sudo.')
             return
-        self.run_command(['bash', str(ROOT / 'instalar.sh')], installing=True)
+        self.run_command(['/usr/bin/python3', '-B', str(ROOT / 'dockstacks.py'), '--install'],
+                         installing=True)
 
     def run_command(self, args, installing=False):
         try:
@@ -226,12 +247,7 @@ class Manager(Adw.Application):
             _, output, errors = process.communicate_utf8_finish(result)
             if process.get_successful():
                 if installing:
-                    try:
-                        save_launcher()
-                        self.message.set_text('Instalación completada. Encontrarás DockStacks en el menú de aplicaciones. '
-                                              'Cierra sesión y vuelve a entrar para cargar la nueva versión; después podrás personalizar los iconos.')
-                    except OSError as error:
-                        self.message.set_text(f'Extensión instalada, pero no se creó el acceso al gestor: {error}')
+                    self.message.set_text(output.strip())
                 else:
                     self.message.set_text('Cambio solicitado. Revisa el estado que informa GNOME.')
             else:
@@ -347,6 +363,8 @@ class Manager(Adw.Application):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--install']:
+        sys.exit(install_manager())
     GLib.set_application_name('DockStacks')
     GLib.set_prgname('com.github.link2825.DockStacks')
     Gtk.Window.set_default_icon_name('com.github.link2825.DockStacks')

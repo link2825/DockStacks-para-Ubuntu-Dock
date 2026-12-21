@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Actualizaciones optativas de Releases estables del repositorio oficial."""
 import argparse
+import ast
 import contextlib
 import fcntl
 import hashlib
@@ -21,7 +22,8 @@ import zipfile
 
 REPO = 'link2825/DockStacks-para-Ubuntu-Dock'
 UUID = 'carpetas-isla@manuel.local'
-APP_VERSION = '12.0.0'
+EXTENSION_SCHEMA = 'schemas/org.gnome.shell.extensions.carpetas-isla.gschema.xml'
+APP_VERSION = '13.0.0'
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share')))
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
@@ -206,6 +208,169 @@ def restore_timer():
         set_daily(True)
 
 
+def install_command(*args, env=None):
+    result = subprocess.run(args, capture_output=True, text=True, timeout=30, env=env)
+    if result.returncode:
+        detail = result.stderr.strip() or result.stdout.strip()
+        raise UpdateError(detail or f'Falló {args[0]} ({result.returncode}).')
+    return result.stdout.strip()
+
+
+def install_preflight(visual):
+    if os.geteuid() == 0:
+        raise UpdateError('Ejecuta el instalador con tu usuario normal, sin sudo.')
+    missing = [name for name in ('gnome-shell', 'gnome-extensions', 'gsettings', 'glib-compile-schemas')
+               if not shutil.which(name)]
+    if missing:
+        raise UpdateError('Faltan dependencias: ' + ', '.join(missing))
+    shell_version = install_command('gnome-shell', '--version')
+    if not re.search(r'\b50\.', shell_version):
+        raise UpdateError(f'DockStacks requiere GNOME Shell 50. Detectado: {shell_version}')
+    install_command('glib-compile-schemas', '--version')
+
+    archive = ROOT / f'{UUID}.shell-extension.zip'
+    with zipfile.ZipFile(archive) as package:
+        required = {'metadata.json', 'extension.js', 'prefs.js', EXTENSION_SCHEMA}
+        if not required.issubset(package.namelist()) or package.testzip():
+            raise UpdateError('El ZIP de la extensión está incompleto o dañado.')
+        for member in package.infolist():
+            path = PurePosixPath(member.filename)
+            if (path.is_absolute() or '..' in path.parts or '\\' in member.filename
+                    or stat.S_ISLNK(member.external_attr >> 16)):
+                raise UpdateError('El ZIP de la extensión contiene una ruta no permitida.')
+        metadata = json.loads(package.read('metadata.json'))
+        if metadata.get('uuid') != UUID or '50' not in metadata.get('shell-version', []):
+            raise UpdateError('El ZIP no corresponde a DockStacks para GNOME Shell 50.')
+    if visual:
+        required = ('dockstacks.py', 'updates.py', 'instalar.sh')
+        if any(not (ROOT / name).is_file() for name in required):
+            raise UpdateError('Faltan archivos del gestor en el paquete.')
+        if not any((ROOT / name).is_file() for name in
+                   ('extension/assets/dockstacks.png', 'assets/dockstacks.png')):
+            raise UpdateError('Falta el icono del gestor en el paquete.')
+        if preferences().get('daily', False):
+            if not shutil.which('systemctl'):
+                raise UpdateError('Falta systemctl para la revisión diaria configurada.')
+            install_command('systemctl', '--user', 'show', '--property=Version', '--value')
+
+    extensions = set(install_command('gnome-extensions', 'list').splitlines())
+    if extensions.isdisjoint({'ubuntu-dock@ubuntu.com', 'dash-to-dock@micxgx.gmail.com'}):
+        raise UpdateError('Falta Ubuntu Dock o Dash to Dock en la sesión de GNOME.')
+    registered = UUID in extensions
+    settings = {key: install_extension_list(key)
+                for key in ('enabled-extensions', 'disabled-extensions')}
+    runtime = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}'))
+    if not runtime.is_dir() or runtime.stat().st_uid != os.getuid():
+        raise UpdateError('Falta el directorio de ejecución de tu sesión de GNOME.')
+    return archive, registered, settings, runtime
+
+
+def install_extension_list(key):
+    value = install_command('gsettings', 'get', 'org.gnome.shell', key)
+    return ast.literal_eval(value.removeprefix('@as '))
+
+
+def restore_extension_state(settings):
+    for key, original in settings.items():
+        current = install_extension_list(key)
+        if (UUID in original) == (UUID in current):
+            continue
+        if UUID in original:
+            current.insert(original.index(UUID), UUID)
+        else:
+            current.remove(UUID)
+        install_command('gsettings', 'set', 'org.gnome.shell', key, repr(current))
+
+
+@contextlib.contextmanager
+def install_transaction(targets):
+    backups = {}
+    parents = set()
+    temporary = []
+    keep_backups = False
+    try:
+        for target in targets:
+            if target.is_symlink():
+                raise UpdateError(f'El destino es un enlace simbólico: {target}')
+            parent = target.parent
+            while not parent.exists():
+                parents.add(parent)
+                parent = parent.parent
+            if not target.exists():
+                backups[target] = None
+                continue
+            directory = Path(tempfile.mkdtemp(prefix='.dockstacks-respaldo-', dir=target.parent))
+            temporary.append(directory)
+            backup = directory / target.name
+            if target.is_dir():
+                shutil.copytree(target, backup, symlinks=True)
+            else:
+                shutil.copy2(target, backup)
+            backups[target] = backup
+        try:
+            yield
+        except BaseException as error:
+            failures = []
+            for target, backup in reversed(backups.items()):
+                try:
+                    if target.is_dir() and not target.is_symlink():
+                        shutil.rmtree(target)
+                    else:
+                        target.unlink(missing_ok=True)
+                    if backup is not None:
+                        backup.replace(target)
+                except OSError as rollback_error:
+                    failures.append(f'{target}: {rollback_error}')
+            for parent in sorted(parents, key=lambda path: len(path.parts), reverse=True):
+                try:
+                    parent.rmdir()
+                except OSError:
+                    pass  # An existing file from another operation may now use it.
+            if failures:
+                keep_backups = True
+                raise UpdateError(f'Falló la instalación: {error}. Reversión incompleta: '
+                                  + '; '.join(failures)
+                                  + '. Respaldos: ' + ', '.join(map(str, temporary))) from error
+            raise UpdateError(f'Falló la instalación; se restauraron los archivos anteriores. {error}') from error
+    finally:
+        if not keep_backups:
+            for directory in temporary:
+                shutil.rmtree(directory, ignore_errors=True)
+
+
+def install_local(save_launcher=None, launcher_targets=()):
+    archive, registered, settings, runtime = install_preflight(save_launcher is not None)
+    fd = os.open(runtime / 'dockstacks-install.lock', os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, 'w') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise UpdateError('Ya hay otra instalación de DockStacks en curso.') from error
+        with install_transaction((EXTENSION, *launcher_targets)):
+            # The archive and its destination are local. Avoid unrelated GVfs metadata writes.
+            install_command('gnome-extensions', 'install', '--force', str(archive),
+                            env={**os.environ, 'GIO_USE_VFS': 'local'})
+            with zipfile.ZipFile(archive) as package:
+                for name in ('metadata.json', 'extension.js', 'prefs.js', EXTENSION_SCHEMA):
+                    if (EXTENSION / name).read_bytes() != package.read(name):
+                        raise UpdateError(f'El archivo instalado no coincide con el paquete: {name}')
+            if not (EXTENSION / 'schemas/gschemas.compiled').stat().st_size:
+                raise UpdateError('GNOME no generó el esquema GSettings de la extensión.')
+            if save_launcher is not None:
+                save_launcher()
+            if registered:
+                try:
+                    install_command('gnome-extensions', 'enable', UUID)
+                except BaseException as error:
+                    try:
+                        restore_extension_state(settings)
+                    except Exception as rollback_error:
+                        raise UpdateError(f'{error}. No se pudo restaurar la habilitación: '
+                                          f'{rollback_error}') from error
+                    raise
+    return registered
+
+
 def extract_package(archive, destination, expected_major):
     with zipfile.ZipFile(archive) as bundle:
         members = bundle.infolist()
@@ -306,7 +471,18 @@ def main():
     actions.add_argument('--apply', metavar='TAG')
     actions.add_argument('--daily-setting', choices=['on', 'off'])
     actions.add_argument('--snooze', action='store_true')
+    actions.add_argument('--install-extension', action='store_true')
     args = parser.parse_args()
+    if args.install_extension:
+        try:
+            registered = install_local()
+        except Exception as error:
+            print(f'DockStacks: {error}', file=sys.stderr)
+            return 1
+        print('Extensión instalada. Cierra sesión y vuelve a entrar para cargarla.')
+        if not registered:
+            print(f'Después, habilítala con: gnome-extensions enable {UUID}')
+        return 0
     try:
         if args.check:
             result = check_release()

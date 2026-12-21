@@ -104,6 +104,23 @@ class UpdateTests(unittest.TestCase):
         with self.assertRaises(updates.UpdateError):updates.install_downloaded(self.root,runner=failed)
         self.assertEqual((updates.MANAGER/'old').read_text(),'original')
 
+    def test_local_install_transaction_restores_existing_and_removes_new_files(self):
+        installed = self.root / 'installed'
+        installed.mkdir()
+        (installed / 'original').write_text('original')
+        new_file = self.root / 'new' / 'nested' / 'launcher'
+        with self.assertRaisesRegex(updates.UpdateError, 'se restauraron'):
+            with updates.install_transaction((installed, new_file)):
+                (installed / 'original').write_text('modificado')
+                (installed / 'partial').write_text('parcial')
+                new_file.parent.mkdir(parents=True)
+                new_file.write_text('lanzador')
+                raise OSError('fallo de escritura')
+        self.assertEqual({path.name for path in installed.iterdir()}, {'original'})
+        self.assertEqual((installed / 'original').read_text(), 'original')
+        self.assertFalse((self.root / 'new').exists())
+        self.assertEqual(list(self.root.iterdir()), [installed])
+
     def test_archive_traversal_symlink_and_complete_version(self):
         archive=self.root/'package.zip'
         with zipfile.ZipFile(archive,'w') as z:z.writestr('../escape','bad')

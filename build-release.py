@@ -8,6 +8,8 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parent
 manifest = json.loads((root / 'version.json').read_text())
+if manifest.get('channel') != 'stable':
+    raise SystemExit('El generador de Releases estables requiere el canal stable.')
 version = manifest['version']
 if not re.fullmatch(r'\d+\.0\.0', version):
     raise SystemExit('Esta línea usa vN.0.0 y el entero N de GNOME para mantener la comparación coherente.')

@@ -39,6 +39,57 @@ const context = vm.createContext({
     St: {ThemeContext: {get_for_stage: () => ({scale_factor: 1})}}, global: {stage: {}},
 });
 const FolderIsland = vm.runInContext(`${source}\nFolderIsland`, context);
+{
+    const queued = new Map();
+    const recoveryIds = [];
+    let nextId = 0;
+    const enqueue = callback => {
+        const id = ++nextId;
+        queued.set(id, callback);
+        return id;
+    };
+    const originalGLib = context.GLib;
+    context.GLib = {
+        PRIORITY_DEFAULT: 0, PRIORITY_DEFAULT_IDLE: 200, SOURCE_REMOVE: false,
+        idle_add: (_priority, callback) => enqueue(callback),
+        timeout_add_seconds: (_priority, seconds, callback) => {
+            assert.equal(seconds, 1);
+            const id = enqueue(callback);
+            recoveryIds.push(id);
+            return id;
+        },
+        Source: {remove: id => queued.delete(id)},
+    };
+    const instance = new FolderIsland();
+    instance._alive = true;
+    instance._sources = new Map();
+    let searches = 0;
+    let available = false;
+    instance._syncDock = () => {
+        searches++;
+        return available;
+    };
+    const dispatch = () => {
+        const [id, callback] = queued.entries().next().value;
+        queued.delete(id);
+        assert.equal(callback(), false);
+    };
+    instance._queueDockSync();
+    instance._queueDockSync();
+    assert.equal(queued.size, 1);
+    dispatch();
+    assert.equal(recoveryIds.length, 1);
+    dispatch();
+    assert.equal(queued.size, 0);
+    assert.equal(searches, 2);
+    available = true;
+    instance._queueDockSync();
+    dispatch();
+    assert.equal(searches, 3);
+    assert.equal(queued.size, 0);
+    assert.equal(recoveryIds.length, 1);
+    context.GLib = originalGLib;
+}
 const extension = new FolderIsland();
 for (const initial of [true, false]) {
     extension._alive = true;

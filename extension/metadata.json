@@ -6,6 +6,7 @@
     "50"
   ],
   "settings-schema": "org.gnome.shell.extensions.carpetas-isla",
-  "version": 12,
+  "version": 13,
+  "version-name": "13.0.0-beta",
   "url": "https://github.com/link2825/DockStacks-para-Ubuntu-Dock"
 }
